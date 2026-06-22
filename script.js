@@ -49,7 +49,8 @@
 ========================================================= */
 
 /* ---------------- CONFIG (Flask integration points) ---------------- */
-const FLASK_API_BASE = window.location.hostname === '127.0.0.1' && window.location.port === '5000' ? '' : 'http://127.0.0.1:5000';
+const IS_LOCAL_DEV_SERVER = ['localhost', '127.0.0.1'].includes(window.location.hostname) && window.location.port !== '5000';
+const FLASK_API_BASE = IS_LOCAL_DEV_SERVER ? 'http://127.0.0.1:5000' : '';
 const CONFIG = {
   API_BASE: FLASK_API_BASE,
   ENDPOINTS: {
@@ -874,8 +875,4 @@ setInterval(rotateFact, 6000);
   window.addEventListener('resize', () => { resize(); createParticles(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !prefersReducedMotion) requestAnimationFrame(step); });
 })();
-
-
-
-
 
