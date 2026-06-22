@@ -1,0 +1,489 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AQI Predictor - Environmental Intelligence Dashboard</title>
+<meta name="description" content="Real-time AQI prediction dashboard powered by machine learning.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="particles" aria-hidden="true"></canvas>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-shell">
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <a href="#" class="brand">
+        <span class="brand-mark"></span>
+        AQI<span class="brand-accent">PREDICTOR</span>
+      </a>
+    </div>
+
+    <nav class="tab-nav" id="tabNav" role="tablist" aria-label="Dashboard sections">
+      <button class="tab-btn active" data-tab="dashboard" role="tab" aria-selected="true">
+        <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg></span>
+        <span>Dashboard</span>
+      </button>
+      <button class="tab-btn" data-tab="prediction" role="tab" aria-selected="false">
+        <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h4M4 12h8M4 18h5"/><circle cx="13" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></span>
+        <span>Prediction</span>
+      </button>
+      <button class="tab-btn" data-tab="map" role="tab" aria-selected="false">
+        <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
+        <span>India AQI Map</span>
+      </button>
+      <button class="tab-btn" data-tab="analytics" role="tab" aria-selected="false">
+        <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+        <span>Analytics</span>
+      </button>
+      <button class="tab-btn" data-tab="insights" role="tab" aria-selected="false">
+        <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.5.4.7 1 .7 1.6V16h6v-.7c0-.6.2-1.2.7-1.6A6 6 0 0 0 12 3z"/></svg></span>
+        <span>Insights</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-widgets">
+
+      <div class="mini-weather glass-card" id="miniWeather">
+        <span class="widget-label">Mini Weather</span>
+        <div class="mini-weather-row">
+          <span class="mw-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 14.76V3a2 2 0 0 0-4 0v11.76a4 4 0 1 0 4 0z"/></svg><b id="miniTemp">29.4 &deg;C</b></span>
+          <span class="mw-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.5s6.5 7.2 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 9.7 12 2.5 12 2.5z"/></svg><b id="miniHumidity">54%</b></span>
+          <span class="mw-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 8h11a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h7"/></svg><b id="miniWind">9.2 km/h</b></span>
+        </div>
+      </div>
+
+      <div class="facts-widget glass-card" id="factsWidget">
+        <span class="widget-label">AQI Facts</span>
+        <p class="facts-text" id="factsText">Loading environmental facts...</p>
+      </div>
+
+      <div class="nav-status" id="backendStatus" title="Flask backend connection status">
+        <span class="status-dot" id="statusDot"></span>
+        <span class="status-text" id="statusText">Checking model...</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================== MAIN AREA ===================== -->
+  <div class="main-area">
+
+    <header class="topbar">
+      <div class="awareness-ticker">
+        <div class="ticker-track" id="tickerTrack">
+          <span>Clean air is a shared responsibility.</span>
+          <span>-</span>
+          <span>Check the AQI before heavy outdoor exertion.</span>
+          <span>-</span>
+          <span>PM2.5 particles are small enough to enter the bloodstream.</span>
+          <span>-</span>
+          <span>Plant-lined streets can locally reduce particulate pollution.</span>
+          <span>-</span>
+          <span>Clean air is a shared responsibility.</span>
+          <span>-</span>
+          <span>Check the AQI before heavy outdoor exertion.</span>
+          <span>-</span>
+          <span>PM2.5 particles are small enough to enter the bloodstream.</span>
+          <span>-</span>
+          <span>Plant-lined streets can locally reduce particulate pollution.</span>
+          <span>-</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="datetime">
+          <span class="live-clock" id="liveClock">--:--:--</span>
+          <span class="live-date" id="liveDate">-</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="tab-panels" id="tabPanels">
+
+      <!-- ===================== DASHBOARD TAB ===================== -->
+      <section id="tab-dashboard" class="tab-panel active" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Command Center</span>
+            <h2>Environmental Dashboard</h2>
+            <p id="dashSampleNote" class="sample-note">Showing sample data - run a prediction to see live results.</p>
+          </div>
+          <button class="btn btn-primary" id="goToPredictionBtn">Run New Prediction</button>
+        </div>
+
+        <div class="stat-grid">
+
+          <div class="stat-card glass-card" data-aqi-card>
+            <svg class="stat-ring" viewBox="0 0 80 80"><circle class="ring-track" cx="40" cy="40" r="33"/><circle class="ring-progress" id="dashAqiRing" cx="40" cy="40" r="33"/></svg>
+            <div class="stat-body">
+              <span class="stat-label">Current AQI</span>
+              <span class="stat-value" id="dashAqiValue">-</span>
+              <span class="stat-sub category-pill" id="dashAqiCategory">-</span>
+            </div>
+          </div>
+
+          <div class="stat-card glass-card">
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 14.76V3a2 2 0 0 0-4 0v11.76a4 4 0 1 0 4 0z"/></svg></span>
+            <div class="stat-body"><span class="stat-label">Temperature</span><span class="stat-value" id="dashTemp">-</span></div>
+          </div>
+
+          <div class="stat-card glass-card">
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5s6.5 7.2 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 9.7 12 2.5 12 2.5z"/></svg></span>
+            <div class="stat-body"><span class="stat-label">Humidity</span><span class="stat-value" id="dashHumidity">-</span></div>
+          </div>
+
+          <div class="stat-card glass-card">
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h11a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h7"/></svg></span>
+            <div class="stat-body"><span class="stat-label">Wind Speed</span><span class="stat-value" id="dashWind">-</span></div>
+          </div>
+
+          <div class="stat-card glass-card">
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg></span>
+            <div class="stat-body"><span class="stat-label">Air Quality Status</span><span class="stat-value stat-value-sm" id="dashStatus">-</span></div>
+          </div>
+
+          <div class="stat-card glass-card">
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2L3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5z"/></svg></span>
+            <div class="stat-body"><span class="stat-label">Health Risk</span><span class="stat-value stat-value-sm" id="dashHealthRisk">-</span></div>
+          </div>
+
+          <div class="stat-card glass-card" data-aqi-card>
+            <svg class="stat-ring" viewBox="0 0 80 80"><circle class="ring-track" cx="40" cy="40" r="33"/><circle class="ring-progress" id="dashScoreRing" cx="40" cy="40" r="33"/></svg>
+            <div class="stat-body">
+              <span class="stat-label">Air Quality Score</span>
+              <span class="stat-value" id="dashScoreValue">-</span>
+              <span class="stat-sub">out of 100</span>
+            </div>
+          </div>
+
+          <div class="stat-card glass-card">
+            <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="7" r="1.6"/><circle cx="13" cy="5" r="1.2"/><circle cx="17" cy="11" r="1.8"/><circle cx="8" cy="14" r="1.3"/><circle cx="15" cy="17" r="1.5"/></svg></span>
+            <div class="stat-body"><span class="stat-label">Top Pollutant</span><span class="stat-value stat-value-sm" id="dashTopPollutant">-</span></div>
+          </div>
+
+        </div>
+
+        <div class="dashboard-bottom-grid">
+          <div class="glass-card summary-card">
+            <h3>Last Prediction Inputs</h3>
+            <div class="summary-row"><span>PM2.5</span><b id="dashPm25">-</b></div>
+            <div class="summary-row"><span>PM10</span><b id="dashPm10">-</b></div>
+            <div class="summary-row"><span>NO2</span><b id="dashNo2">-</b></div>
+            <div class="summary-row"><span>SO2</span><b id="dashSo2">-</b></div>
+          </div>
+
+          <div class="glass-card legend-card-mini">
+            <h3>AQI Legend</h3>
+            <div class="legend-mini-grid">
+              <span style="--c:#2ecc71">Good: 0-50</span>
+              <span style="--c:#f1c40f">Satisfactory: 51-100</span>
+              <span style="--c:#ff8c00">Moderate: 101-200</span>
+              <span style="--c:#e63946">Poor: 201-300</span>
+              <span style="--c:#8e44ad">Very Poor: 301-400</span>
+              <span style="--c:#6b0f1a">Severe: 401-500</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== PREDICTION TAB ===================== -->
+      <section id="tab-prediction" class="tab-panel" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Step 1</span>
+            <h2>Run a Prediction</h2>
+            <p>Enter pollutant and weather readings to forecast the Air Quality Index.</p>
+          </div>
+        </div>
+
+        <div class="predict-grid">
+
+          <form id="predictForm" class="glass-card predict-form" novalidate>
+            <div class="form-grid">
+
+              <div class="input-group" data-field="pm25">
+                <label for="pm25">PM2.5 <span class="unit">(ug/m3)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="7" r="1.6"/><circle cx="13" cy="5" r="1.2"/><circle cx="17" cy="11" r="1.8"/><circle cx="8" cy="14" r="1.3"/><circle cx="15" cy="17" r="1.5"/></svg></span>
+                  <input type="number" id="pm25" placeholder="e.g. 65.4" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="pm25Error" role="alert"></span>
+              </div>
+
+              <div class="input-group" data-field="pm10">
+                <label for="pm10">PM10 <span class="unit">(ug/m3)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 16c0-2.2 1.8-4 4-4 .4-2.2 2.3-4 4.6-4 2.3 0 4.2 1.7 4.6 3.9 2 .2 3.6 1.9 3.6 4.1 0 2.2-1.8 4-4 4H7.6C5.6 20 4 18.2 4 16z"/></svg></span>
+                  <input type="number" id="pm10" placeholder="e.g. 110.2" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="pm10Error" role="alert"></span>
+              </div>
+              <div class="input-group" data-field="no">
+                <label for="no">NO <span class="unit">(ug/m3)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 21V11a5 5 0 0 1 10 0v10"/><path d="M4 21h16"/></svg></span>
+                  <input type="number" id="no" placeholder="e.g. 8.4" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="noError" role="alert"></span>
+              </div>
+
+              <div class="input-group" data-field="no2">
+                <label for="no2">NO2 <span class="unit">(ug/m3)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 21V11a5 5 0 0 1 10 0v10"/><path d="M4 21h16"/></svg></span>
+                  <input type="number" id="no2" placeholder="e.g. 38.7" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="no2Error" role="alert"></span>
+              </div>
+              <div class="input-group" data-field="nox">
+                <label for="nox">NOx <span class="unit">(ppb)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 21V11a5 5 0 0 1 10 0v10"/><path d="M4 21h16"/></svg></span>
+                  <input type="number" id="nox" placeholder="e.g. 22.1" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="noxError" role="alert"></span>
+              </div>
+
+              <div class="input-group" data-field="nh3">
+                <label for="nh3">NH3 <span class="unit">(ug/m3)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 3h6l1 4-2 2v9a4 4 0 0 1-8 0v-9L4 7l1-4h2z"/></svg></span>
+                  <input type="number" id="nh3" placeholder="e.g. 15.6" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="nh3Error" role="alert"></span>
+              </div>
+
+              <div class="input-group" data-field="so2">
+                <label for="so2">SO2 <span class="unit">(ug/m3)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 3h6l1 4-2 2v9a4 4 0 0 1-8 0v-9L4 7l1-4h2z"/></svg></span>
+                  <input type="number" id="so2" placeholder="e.g. 12.5" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="so2Error" role="alert"></span>
+              </div>
+              <div class="input-group" data-field="co">
+                <label for="co">CO <span class="unit">(mg/m3)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg></span>
+                  <input type="number" id="co" placeholder="e.g. 0.8" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="coError" role="alert"></span>
+              </div>
+
+              <div class="input-group" data-field="temperature">
+                <label for="temperature">Temperature <span class="unit">(&deg;C)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 14.76V3a2 2 0 0 0-4 0v11.76a4 4 0 1 0 4 0z"/></svg></span>
+                  <input type="number" id="temperature" placeholder="e.g. 29.4" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="temperatureError" role="alert"></span>
+              </div>
+
+              <div class="input-group" data-field="humidity">
+                <label for="humidity">Humidity <span class="unit">(%)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5s6.5 7.2 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 9.7 12 2.5 12 2.5z"/></svg></span>
+                  <input type="number" id="humidity" placeholder="e.g. 54" step="1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="humidityError" role="alert"></span>
+              </div>
+
+              <div class="input-group span-2" data-field="windSpeed">
+                <label for="windSpeed">Wind Speed <span class="unit">(km/h)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h11a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h7"/></svg></span>
+                  <input type="number" id="windSpeed" placeholder="e.g. 9.2" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="windSpeedError" role="alert"></span>
+              </div>
+              <div class="input-group span-2" data-field="bp">
+                <label for="bp">Pressure <span class="unit">(mmHg)</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+                  <input type="number" id="bp" placeholder="e.g. 760" step="0.1" inputmode="decimal" required>
+                </div>
+                <span class="field-error" id="bpError" role="alert"></span>
+              </div>
+
+            </div>
+
+            <button type="submit" class="btn btn-predict" id="predictBtn">
+              <span class="btn-label">Predict AQI</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+            <p class="form-note" id="formNote"></p>
+          </form>
+
+          <div class="glass-card result-card" id="resultCard" aria-live="polite">
+
+            <div class="result-placeholder" id="resultPlaceholder">
+              <div class="placeholder-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+              <p>Your predicted AQI will appear here.</p>
+            </div>
+
+            <div class="result-skeleton" id="resultSkeleton" hidden>
+              <div class="skeleton skeleton-circle"></div>
+              <div class="skeleton skeleton-line" style="width:60%"></div>
+              <div class="skeleton skeleton-line" style="width:85%"></div>
+              <div class="skeleton skeleton-line" style="width:70%"></div>
+            </div>
+
+            <div class="result-content" id="resultContent" hidden>
+
+              <svg class="needle-gauge" id="needleGauge" viewBox="0 0 320 190">
+                <g id="gaugeBands"></g>
+                <circle class="gauge-pivot" cx="160" cy="170" r="9"></circle>
+                <line id="gaugeNeedle" x1="160" y1="170" x2="40" y2="170" class="gauge-needle"></line>
+              </svg>
+              <div class="gauge-scale-labels">
+                <span>GOOD</span><span>MODERATE</span><span>SEVERE</span>
+              </div>
+
+              <div class="gauge-readout">
+                <span class="gauge-readout-value" id="aqiValue">0</span>
+                <span class="category-badge" id="categoryBadge">-</span>
+              </div>
+
+              <div class="result-stats-grid">
+                <div><span>Temperature</span><b id="resTemp">-</b></div>
+                <div><span>Humidity</span><b id="resHumidity">-</b></div>
+                <div><span>Wind Speed</span><b id="resWind">-</b></div>
+                <div><span>Status</span><b id="resStatus">-</b></div>
+                <div><span>Confidence</span><b id="resConfidence">-</b></div>
+                <div><span>Last Updated</span><b id="resUpdated">-</b></div>
+              </div>
+
+              <div class="result-advisory">
+                <h3>Health Advisory</h3>
+                <p id="healthMessage"></p>
+                <span class="result-source" id="resultSource"></span>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================== MAP TAB ===================== -->
+      <section id="tab-map" class="tab-panel" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Live Snapshot</span>
+            <h2>India AQI Map</h2>
+            <p>Click anywhere on the map for an estimated reading. Map is bounded to India.</p>
+          </div>
+        </div>
+
+        <div class="map-wrap glass-card">
+          <div id="indiaMap"></div>
+
+          <div class="map-legend">
+            <span><i style="--c:#2ecc71"></i>Good</span>
+            <span><i style="--c:#f1c40f"></i>Satisfactory</span>
+            <span><i style="--c:#ff8c00"></i>Moderate</span>
+            <span><i style="--c:#e63946"></i>Poor</span>
+            <span><i style="--c:#8e44ad"></i>Very Poor</span>
+            <span><i style="--c:#6b0f1a"></i>Severe</span>
+          </div>
+
+          <div class="map-info-card" id="mapInfoCard" hidden>
+            <button class="map-info-close" id="mapInfoClose" aria-label="Close">x</button>
+            <h4 id="infoLocationName">-</h4>
+            <span class="map-info-coords" id="infoCoords">-</span>
+
+            <div class="map-info-aqi">
+              <span class="gauge-readout-value" id="infoAqiValue">-</span>
+              <span class="category-badge" id="infoCategoryBadge">-</span>
+            </div>
+
+            <div class="map-info-weather">
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 14.76V3a2 2 0 0 0-4 0v11.76a4 4 0 1 0 4 0z"/></svg><b id="infoTemp">-</b></span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5s6.5 7.2 6.5 11.8a6.5 6.5 0 1 1-13 0C5.5 9.7 12 2.5 12 2.5z"/></svg><b id="infoHumidity">-</b></span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h11a3 3 0 1 0-3-3M3 16h15a3 3 0 1 1-3 3M3 12h7"/></svg><b id="infoWind">-</b></span>
+            </div>
+
+            <p class="map-info-advice" id="infoAdvice">-</p>
+          </div>
+        </div>
+
+        <p class="map-note">Map marker and click readings use a deterministic demo grid. See <code>fetchLiveAQIByCoords()</code> in script.js to connect a live AQI API.</p>
+      </section>
+
+      <!-- ===================== ANALYTICS TAB ===================== -->
+      <section id="tab-analytics" class="tab-panel" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Trends</span>
+            <h2>Analytics</h2>
+            <p>Historical patterns based on recent readings.</p>
+          </div>
+        </div>
+
+        <div class="analytics-summary">
+          <div class="glass-card mini-stat"><span>Avg AQI (14d)</span><b id="statAvgAqi">-</b></div>
+          <div class="glass-card mini-stat"><span>Best Day</span><b id="statBestDay">-</b></div>
+          <div class="glass-card mini-stat"><span>Worst Day</span><b id="statWorstDay">-</b></div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="glass-card chart-card">
+            <h3>AQI Trend (14 Days)</h3>
+            <div class="chart-box"><canvas id="trendChart"></canvas></div>
+          </div>
+          <div class="glass-card chart-card">
+            <h3>Pollutant Contribution</h3>
+            <div class="chart-box"><canvas id="pollutantChart"></canvas></div>
+          </div>
+          <div class="glass-card chart-card">
+            <h3>AQI Category Distribution (30d)</h3>
+            <div class="chart-box"><canvas id="distributionChart"></canvas></div>
+          </div>
+          <div class="glass-card chart-card">
+            <h3>AQI vs Temperature</h3>
+            <div class="chart-box"><canvas id="correlationChart"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== INSIGHTS TAB ===================== -->
+      <section id="tab-insights" class="tab-panel" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Intelligence</span>
+            <h2>Insights</h2>
+            <p>Generated automatically from the latest prediction.</p>
+          </div>
+        </div>
+
+        <div class="insights-grid" id="insightsGrid"></div>
+
+        <div class="glass-card recommendations-card">
+          <h3>Health Recommendation Engine</h3>
+          <div class="recommendations-grid" id="recommendationsGrid"></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Toggle navigation">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="script.js"></script>
+</body>
+</html>
+
